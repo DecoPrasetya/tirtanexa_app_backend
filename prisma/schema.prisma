@@ -1,0 +1,219 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+// ============ USER ============
+model User {
+  id         String   @id @default(uuid())
+  supabaseId String   @unique @map("supabase_id")
+  email      String   @unique
+  fullName   String   @map("full_name")
+  avatarUrl  String?  @map("avatar_url")
+  role       Role     @default(STUDENT)
+  createdAt  DateTime @default(now()) @map("created_at")
+  updatedAt  DateTime @updatedAt @map("updated_at")
+
+  examSessions           ExamSession[]
+  tournamentParticipants TournamentParticipant[]
+
+  @@map("users")
+}
+
+enum Role {
+  STUDENT
+  ADMIN
+  TEACHER
+}
+
+// ============ SUBJECT & CHAPTER ============
+model Subject {
+  id          String   @id @default(uuid())
+  name        String
+  code        String   @unique
+  category    Category
+  description String?
+  iconUrl     String?  @map("icon_url")
+  order       Int      @default(0)
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  chapters Chapter[]
+
+  @@map("subjects")
+}
+
+enum Category {
+  UTBK
+  SD
+  SMP
+  SMA
+}
+
+model Chapter {
+  id          String   @id @default(uuid())
+  subjectId   String   @map("subject_id")
+  name        String
+  code        String   @unique
+  description String?
+  order       Int      @default(0)
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  subject   Subject    @relation(fields: [subjectId], references: [id])
+  questions Question[]
+
+  @@map("chapters")
+}
+
+// ============ QUESTION ============
+model Question {
+  id          String     @id @default(uuid())
+  chapterId   String     @map("chapter_id")
+  content     String
+  explanation String?
+  difficulty  Difficulty
+  paramA      Float      @default(1.0) @map("param_a")
+  paramB      Float      @default(0.0) @map("param_b")
+  paramC      Float      @default(0.2) @map("param_c")
+  imageUrl    String?    @map("image_url")
+  isActive    Boolean    @default(true) @map("is_active")
+  createdAt   DateTime   @default(now()) @map("created_at")
+  updatedAt   DateTime   @updatedAt @map("updated_at")
+
+  chapter             Chapter              @relation(fields: [chapterId], references: [id])
+  options             QuestionOption[]
+  examAnswers         ExamAnswer[]
+  tournamentQuestions TournamentQuestion[]
+
+  @@map("questions")
+}
+
+enum Difficulty {
+  EASY
+  MEDIUM
+  HARD
+}
+
+model QuestionOption {
+  id         String  @id @default(uuid())
+  questionId String  @map("question_id")
+  label      String
+  content    String
+  isCorrect  Boolean @default(false) @map("is_correct")
+  imageUrl   String? @map("image_url")
+  order      Int     @default(0)
+
+  question Question @relation(fields: [questionId], references: [id], onDelete: Cascade)
+
+  @@map("question_options")
+}
+
+// ============ EXAM SESSION ============
+model ExamSession {
+  id             String     @id @default(uuid())
+  userId         String     @map("user_id")
+  type           ExamType
+  title          String
+  status         ExamStatus @default(IN_PROGRESS)
+  totalQuestions Int        @map("total_questions")
+  correctAnswers Int        @default(0) @map("correct_answers")
+  rawScore       Float?     @map("raw_score")
+  irtTheta       Float?     @map("irt_theta")
+  irtScore       Float?     @map("irt_score")
+  timeLimit      Int?       @map("time_limit")
+  startedAt      DateTime   @default(now()) @map("started_at")
+  finishedAt     DateTime?  @map("finished_at")
+
+  user    User         @relation(fields: [userId], references: [id])
+  answers ExamAnswer[]
+
+  @@map("exam_sessions")
+}
+
+enum ExamType {
+  PRACTICE
+  TRYOUT
+  TOURNAMENT
+}
+
+enum ExamStatus {
+  IN_PROGRESS
+  COMPLETED
+  ABANDONED
+}
+
+model ExamAnswer {
+  id               String    @id @default(uuid())
+  examSessionId    String    @map("exam_session_id")
+  questionId       String    @map("question_id")
+  selectedOptionId String?   @map("selected_option_id")
+  isCorrect        Boolean?  @map("is_correct")
+  answeredAt       DateTime? @map("answered_at")
+  timeSpent        Int?      @map("time_spent")
+
+  examSession ExamSession @relation(fields: [examSessionId], references: [id], onDelete: Cascade)
+  question    Question    @relation(fields: [questionId], references: [id])
+
+  @@unique([examSessionId, questionId])
+  @@map("exam_answers")
+}
+
+// ============ TOURNAMENT ============
+model Tournament {
+  id              String           @id @default(uuid())
+  title           String
+  description     String?
+  hostUserId      String           @map("host_user_id")
+  code            String           @unique
+  status          TournamentStatus @default(WAITING)
+  maxParticipants Int              @default(50) @map("max_participants")
+  timeLimit       Int              @map("time_limit")
+  startAt         DateTime?        @map("start_at")
+  endAt           DateTime?        @map("end_at")
+  createdAt       DateTime         @default(now()) @map("created_at")
+
+  participants TournamentParticipant[]
+  questions    TournamentQuestion[]
+
+  @@map("tournaments")
+}
+
+enum TournamentStatus {
+  WAITING
+  STARTING
+  IN_PROGRESS
+  FINISHED
+}
+
+model TournamentParticipant {
+  id           String    @id @default(uuid())
+  tournamentId String    @map("tournament_id")
+  userId       String    @map("user_id")
+  score        Float     @default(0)
+  rank         Int?
+  completedAt  DateTime? @map("completed_at")
+  joinedAt     DateTime  @default(now()) @map("joined_at")
+
+  tournament Tournament @relation(fields: [tournamentId], references: [id], onDelete: Cascade)
+  user       User       @relation(fields: [userId], references: [id])
+
+  @@unique([tournamentId, userId])
+  @@map("tournament_participants")
+}
+
+model TournamentQuestion {
+  id           String @id @default(uuid())
+  tournamentId String @map("tournament_id")
+  questionId   String @map("question_id")
+  order        Int
+
+  tournament Tournament @relation(fields: [tournamentId], references: [id], onDelete: Cascade)
+  question   Question   @relation(fields: [questionId], references: [id])
+
+  @@unique([tournamentId, questionId])
+  @@map("tournament_questions")
+}

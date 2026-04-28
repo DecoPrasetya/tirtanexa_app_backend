@@ -1,0 +1,16 @@
+{
+  "version": 2,
+  "buildCommand": "npm run build && npx prisma generate",
+  "builds": [
+    {
+      "src": "dist/server.js",
+      "use": "@vercel/node"
+    }
+  ],
+  "routes": [
+    {
+      "src": "/api/(.*)",
+      "dest": "dist/server.js"
+    }
+  ]
+}
