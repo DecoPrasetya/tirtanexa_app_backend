@@ -64,7 +64,7 @@ export async function getChaptersBySubject(subjectId: string) {
     };
   });
 
-  return { subject, chapters: result };
+  return result;
 }
 
 /**
@@ -106,4 +106,53 @@ export async function getChapterDetail(chapterId: string) {
       ...difficultyCount,
     },
   };
+}
+
+/**
+ * Create a new chapter for a subject (Admin only)
+ */
+export async function createChapter(subjectId: string, data: { name: string; code: string; description?: string }) {
+  const subject = await prisma.subject.findUnique({ where: { id: subjectId } });
+  if (!subject) throw new ApiError(404, 'Subject tidak ditemukan.');
+
+  const existing = await prisma.chapter.findFirst({ where: { code: data.code } });
+  if (existing) throw new ApiError(400, `Kode bab '${data.code}' sudah digunakan.`);
+
+  const lastChapter = await prisma.chapter.findFirst({
+    where: { subjectId },
+    orderBy: { order: 'desc' },
+  });
+
+  const order = (lastChapter?.order ?? 0) + 1;
+
+  const chapter = await prisma.chapter.create({
+    data: {
+      name: data.name,
+      code: data.code,
+      description: data.description,
+      subjectId,
+      order,
+    },
+  });
+
+  return chapter;
+}
+
+/**
+ * Delete a chapter (Admin only)
+ */
+export async function deleteChapter(chapterId: string) {
+  const chapter = await prisma.chapter.findUnique({ where: { id: chapterId } });
+  if (!chapter) throw new ApiError(404, 'Bab tidak ditemukan.');
+
+  // Delete related questions first
+  const questions = await prisma.question.findMany({ where: { chapterId } });
+  for (const q of questions) {
+    await prisma.questionOption.deleteMany({ where: { questionId: q.id } });
+    await prisma.examAnswer.deleteMany({ where: { questionId: q.id } });
+  }
+  await prisma.question.deleteMany({ where: { chapterId } });
+  await prisma.chapter.delete({ where: { id: chapterId } });
+
+  return { message: 'Bab berhasil dihapus.' };
 }

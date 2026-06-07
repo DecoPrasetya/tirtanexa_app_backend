@@ -29,3 +29,23 @@ export async function getChapterDetail(req: Request, res: Response, next: NextFu
     next(error);
   }
 }
+
+export async function createChapter(req: Request, res: Response, next: NextFunction) {
+  try {
+    const subjectId = req.params.id;
+    const { name, code, description } = req.body;
+    const chapter = await chapterService.createChapter(subjectId, { name, code, description });
+    successResponse(res, chapter, 'Bab berhasil dibuat.', 201);
+  } catch (error) {
+    next(error);
+  }
+}
+
+export async function deleteChapter(req: Request, res: Response, next: NextFunction) {
+  try {
+    const result = await chapterService.deleteChapter(req.params.id);
+    successResponse(res, result);
+  } catch (error) {
+    next(error);
+  }
+}
