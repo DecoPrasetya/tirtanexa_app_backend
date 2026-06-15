@@ -37,3 +37,12 @@ export async function updateProfile(req: Request, res: Response, next: NextFunct
     next(error);
   }
 }
+
+export async function changePassword(req: Request, res: Response, next: NextFunction) {
+  try {
+    await authService.changePassword(req.user!.id, req.body.oldPassword, req.body.newPassword);
+    successResponse(res, null, 'Password berhasil diubah.');
+  } catch (error) {
+    next(error);
+  }
+}

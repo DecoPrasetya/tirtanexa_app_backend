@@ -1,4 +1,5 @@
 import { PrismaClient, Category } from '@prisma/client';
+import bcrypt from 'bcryptjs';
 
 const prisma = new PrismaClient();
 
@@ -11,6 +12,14 @@ const utbkSubjects = [
   { name: 'Literasi Bahasa Indonesia', code: 'LBI', category: 'UTBK' as Category, description: 'Mengukur kemampuan literasi dalam Bahasa Indonesia', order: 5 },
   { name: 'Literasi Bahasa Inggris', code: 'LBE', category: 'UTBK' as Category, description: 'Mengukur kemampuan literasi dalam Bahasa Inggris', order: 6 },
   { name: 'Penalaran Matematika', code: 'PM', category: 'UTBK' as Category, description: 'Mengukur kemampuan penalaran dan pemecahan masalah matematika', order: 7 },
+];
+
+// ============ ADMIN ACCOUNTS ============
+const adminAccounts = [
+  { fullName: 'Deco',   email: 'deco@tirtanexa.id',   password: 'Deco@Admin2025' },
+  { fullName: 'Tegar',  email: 'tegar@tirtanexa.id',  password: 'Tegar@Admin2025' },
+  { fullName: 'Ubaid',  email: 'ubaid@tirtanexa.id',  password: 'Ubaid@Admin2025' },
+  { fullName: 'Fauzan', email: 'fauzan@tirtanexa.id', password: 'Fauzan@Admin2025' },
 ];
 
 // ============ MAIN SEED FUNCTION ============
@@ -28,17 +37,35 @@ async function main() {
   await prisma.question.deleteMany();
   await prisma.chapter.deleteMany();
   await prisma.subject.deleteMany();
+  await prisma.user.deleteMany();
 
-  // Create subjects only (no dummy chapters/questions)
+  // ---- Subjects ----
+  console.log('\n📚 Creating subjects...');
   for (const subjectData of utbkSubjects) {
     const subject = await prisma.subject.create({ data: subjectData });
-    console.log(`📚 Created subject: ${subject.name} (${subject.code})`);
+    console.log(`   ✅ ${subject.name} (${subject.code})`);
+  }
+
+  // ---- Admin accounts ----
+  console.log('\n👤 Creating admin accounts...');
+  for (const admin of adminAccounts) {
+    const hashed = await bcrypt.hash(admin.password, 10);
+    const user = await prisma.user.create({
+      data: {
+        email: admin.email,
+        fullName: admin.fullName,
+        password: hashed,
+        role: 'ADMIN',
+      },
+    });
+    console.log(`   ✅ ${user.fullName} (${user.email})  —  password: ${admin.password}`);
   }
 
   console.log(`\n✅ Seeding complete!`);
   console.log(`   📚 ${utbkSubjects.length} subjects`);
   console.log(`   📖 0 chapters (tambahkan bab melalui halaman admin)`);
   console.log(`   ❓ 0 questions (tambahkan soal melalui halaman admin)`);
+  console.log(`   👤 ${adminAccounts.length} admin accounts`);
 }
 
 main()

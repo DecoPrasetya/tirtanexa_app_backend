@@ -1,10 +1,11 @@
 import { Request, Response, NextFunction } from 'express';
-import { supabase } from '../config/supabase';
+import jwt from 'jsonwebtoken';
 import { prisma } from '../config/database';
 import { ApiError } from '../utils/apiResponse';
+import { env } from '../config/env';
 
 /**
- * Middleware to verify Supabase JWT token and attach user to request
+ * Middleware to verify our own JWT and attach user to request
  */
 export async function authenticate(
   req: Request,
@@ -20,28 +21,21 @@ export async function authenticate(
 
     const token = authHeader.split(' ')[1];
 
-    // Verify token with Supabase
-    const { data: { user: supabaseUser }, error } = await supabase.auth.getUser(token);
-
-    if (error || !supabaseUser) {
+    let payload: jwt.JwtPayload;
+    try {
+      payload = jwt.verify(token, env.JWT_SECRET) as jwt.JwtPayload;
+    } catch {
       throw new ApiError(401, 'Token tidak valid atau sudah expired.');
     }
 
-    // Get user from our database
-    let user = await prisma.user.findUnique({
-      where: { supabaseId: supabaseUser.id },
+    const userId = payload.sub as string;
+
+    const user = await prisma.user.findUnique({
+      where: { id: userId },
     });
 
-    // Auto-create user record on first login
     if (!user) {
-      user = await prisma.user.create({
-        data: {
-          supabaseId: supabaseUser.id,
-          email: supabaseUser.email!,
-          fullName: supabaseUser.user_metadata?.full_name || supabaseUser.email!.split('@')[0],
-          avatarUrl: supabaseUser.user_metadata?.avatar_url || null,
-        },
-      });
+      throw new ApiError(401, 'Akun tidak ditemukan.');
     }
 
     req.user = user;

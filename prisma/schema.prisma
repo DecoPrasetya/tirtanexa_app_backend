@@ -11,14 +11,15 @@ datasource db {
 // ============ USER ============
 model User {
   id         String   @id @default(uuid())
-  supabaseId String   @unique @map("supabase_id")
   email      String   @unique
   fullName   String   @map("full_name")
+  password   String
   avatarUrl  String?  @map("avatar_url")
   role       Role     @default(STUDENT)
   createdAt  DateTime @default(now()) @map("created_at")
   updatedAt  DateTime @updatedAt @map("updated_at")
 
+  studentProfile         StudentProfile?
   examSessions           ExamSession[]
   tournamentParticipants TournamentParticipant[]
 
@@ -29,6 +30,23 @@ enum Role {
   STUDENT
   ADMIN
   TEACHER
+}
+
+// ============ STUDENT PROFILE ============
+model StudentProfile {
+  id          String    @id @default(uuid())
+  userId      String    @unique @map("user_id")
+  phone       String?   @map("phone")
+  school      String?   @map("school")
+  city        String?   @map("city")
+  grade       String?   @map("grade")
+  birthDate   DateTime? @map("birth_date")
+  createdAt   DateTime  @default(now()) @map("created_at")
+  updatedAt   DateTime  @updatedAt @map("updated_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("student_profiles")
 }
 
 // ============ SUBJECT & CHAPTER ============
